@@ -1,0 +1,52 @@
+{
+	"name": "@emdash-cms/plugin-translate-em",
+	"version": "0.1.0",
+	"description": "Multilingual translation plugin for EmDash CMS — automatic client-side translation via Google Translate with a customizable language switcher, RTL support, and full admin configuration",
+	"type": "module",
+	"main": "src/index.ts",
+	"exports": {
+		".": "./src/index.ts",
+		"./admin": "./src/admin.tsx"
+	},
+	"files": [
+		"src"
+	],
+	"keywords": [
+		"emdash",
+		"cms",
+		"plugin",
+		"translate",
+		"translation",
+		"multilingual",
+		"i18n",
+		"localization",
+		"google-translate",
+		"rtl"
+	],
+	"author": "6arshid <https://github.com/6arshid/>",
+	"license": "MIT",
+	"peerDependencies": {
+		"astro": ">=6.0.0-beta.0",
+		"emdash": "workspace:>=0.1.0",
+		"react": "^18.0.0 || ^19.0.0",
+		"@phosphor-icons/react": "^2.1.10",
+		"@cloudflare/kumo": "^1.0.0"
+	},
+	"dependencies": {
+		"zod": "^4.3.5"
+	},
+	"devDependencies": {
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
+		"vitest": "catalog:"
+	},
+	"scripts": {
+		"test": "vitest run",
+		"typecheck": "tsgo --noEmit"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/6arshid/Translate-em.git",
+		"directory": "packages/plugins/translate-em"
+	}
+}
