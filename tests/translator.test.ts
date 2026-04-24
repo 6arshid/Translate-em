@@ -81,4 +81,38 @@ describe("translate-em page fragments", () => {
 			"MutationObserver",
 		);
 	});
+
+	it("loads Google Translate over HTTPS and avoids string-built dropdown HTML", async () => {
+		const plugin = createPlugin();
+		const fragments = await plugin.hooks["page:fragments"]?.handler(
+			{
+				page: {
+					url: "https://example.com/",
+					path: "/",
+					locale: null,
+					kind: "custom",
+					pageType: "website",
+					title: "Home",
+					description: null,
+					canonical: null,
+					image: null,
+				},
+			},
+			createPluginContext({ enabled: true }),
+		);
+
+		const externalScript = fragments?.find(
+			(fragment) => fragment.key === "tr-em-gt-script" && "src" in fragment,
+		);
+		const runtimeFragment = fragments?.find(
+			(fragment) => fragment.key === "tr-em-runtime" && "code" in fragment,
+		);
+		const runtimeCode = runtimeFragment && "code" in runtimeFragment ? runtimeFragment.code : "";
+
+		expect(externalScript && "src" in externalScript ? externalScript.src : "").toBe(
+			"https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit",
+		);
+		expect(runtimeCode).not.toContain("list.innerHTML = filtered.map");
+		expect(runtimeCode).toContain("document.createElement('button')");
+	});
 });

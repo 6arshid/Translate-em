@@ -4,11 +4,28 @@
 
 import { z } from "astro/zod";
 
+import { LANGUAGES } from "./languages.js";
+
 const hexColor = z
 	.string()
 	.regex(/^#[0-9a-fA-F]{6}$/, "Must be a 6-digit hex color (e.g. #1a56db)");
 
-const langCode = z.string().min(2).max(12);
+const supportedLanguageCodes = new Set(LANGUAGES.map((language) => language.code));
+const safeRelativePathPrefixPattern = /^\/(?!\/)[^\s?#]*$/u;
+
+const langCode = z
+	.string()
+	.min(2)
+	.max(12)
+	.refine((value) => supportedLanguageCodes.has(value), "Must be a supported language code");
+
+const excludedPathPrefix = z
+	.string()
+	.max(500)
+	.refine(
+		(value) => safeRelativePathPrefixPattern.test(value),
+		"Must be a safe relative path prefix",
+	);
 
 // ─── Settings ────────────────────────────────────────────────────────────────
 
@@ -26,7 +43,7 @@ export const settingsSaveSchema = z
 		accentColor: hexColor.optional(),
 		autoDetect: z.boolean().optional(),
 		rtlSupport: z.boolean().optional(),
-		excludedPaths: z.array(z.string().max(500)).optional(),
+		excludedPaths: z.array(excludedPathPrefix).optional(),
 		hideGoogleBar: z.boolean().optional(),
 	})
 	.strict();

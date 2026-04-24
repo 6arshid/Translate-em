@@ -1,5 +1,5 @@
 /**
- * Page fragment handler — injects the Google Translate engine and a custom
+ * Page fragment handler - injects the Google Translate engine and a custom
  * language-switcher widget into every public page (unless excluded by path).
  */
 
@@ -226,7 +226,7 @@ function buildWidgetHtml(): string {
 			<input
 				id="tr-em-search"
 				type="search"
-				placeholder="Search language…"
+				placeholder="Search language..."
 				autocomplete="off"
 				aria-label="Search languages"
 			/>
@@ -351,8 +351,10 @@ function resetTranslation() {
 	clearStoredLang();
 	var iframe = document.querySelector('.goog-te-banner-frame');
 	if (iframe) {
-		var restore = iframe.contentWindow && iframe.contentWindow.document.querySelector('.goog-close-link');
-		if (restore) { restore.click(); return; }
+		try {
+			var restore = iframe.contentWindow && iframe.contentWindow.document.querySelector('.goog-close-link');
+			if (restore) { restore.click(); return; }
+		} catch(e) {}
 	}
 	document.cookie = 'googtrans=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT';
 	document.cookie = 'googtrans=; path=/; domain=.' + location.hostname + '; expires=Thu, 01 Jan 1970 00:00:01 GMT';
@@ -370,7 +372,6 @@ function switchLang(code) {
 		if (triggerGtSelect(code)) return;
 		if (++attempt < maxAttempts) setTimeout(trySelect, 150);
 		else {
-			// Fallback: set cookie and reload
 			var d = location.hostname;
 			document.cookie = 'googtrans=/' + cfg.pageLanguage + '/' + code + '; path=/';
 			document.cookie = 'googtrans=/' + cfg.pageLanguage + '/' + code + '; path=/; domain=.' + d;
@@ -382,7 +383,7 @@ function switchLang(code) {
 
 function renderButton(code) {
 	var info = langs.find(function(l) { return l.code === code; });
-	var flagEl = document.getElementById('tr-em-btn-flag') || (() => {
+	var flagEl = document.getElementById('tr-em-btn-flag') || (function() {
 		var s = document.createElement('span');
 		s.id = 'tr-em-btn-flag';
 		s.className = 'tr-em-flag';
@@ -394,7 +395,6 @@ function renderButton(code) {
 	var btn = document.getElementById('tr-em-btn');
 	if (!btn) return;
 
-	// Insert flag before label if not already present
 	if (!document.getElementById('tr-em-btn-flag')) {
 		btn.insertBefore(flagEl, labelEl);
 	}
@@ -427,19 +427,47 @@ function renderList(filter, current) {
 		: langs;
 
 	if (!filtered.length) {
-		list.innerHTML = '<div class="tr-em-empty">No languages found.</div>';
+		var empty = document.createElement('div');
+		empty.className = 'tr-em-empty';
+		empty.textContent = 'No languages found.';
+		list.replaceChildren(empty);
 		return;
 	}
 
-	list.innerHTML = filtered.map(function(l) {
+	var items = filtered.map(function(l) {
 		var active = l.code === current;
-		return '<button class="tr-em-item' + (active ? ' tr-em-item-active' : '') + '"'
-			+ ' role="option" aria-selected="' + active + '" data-code="' + l.code + '">'
-			+ (cfg.showFlags ? '<span class="tr-em-item-flag" aria-hidden="true">' + l.flag + '</span>' : '')
-			+ '<span class="tr-em-item-name">' + l.name + '</span>'
-			+ (active ? '<span class="tr-em-check" aria-hidden="true">✓</span>' : '')
-			+ '</button>';
-	}).join('');
+		var item = document.createElement('button');
+		item.className = 'tr-em-item' + (active ? ' tr-em-item-active' : '');
+		item.type = 'button';
+		item.setAttribute('role', 'option');
+		item.setAttribute('aria-selected', String(active));
+		item.setAttribute('data-code', l.code);
+
+		if (cfg.showFlags) {
+			var flag = document.createElement('span');
+			flag.className = 'tr-em-item-flag';
+			flag.setAttribute('aria-hidden', 'true');
+			flag.textContent = l.flag;
+			item.append(flag);
+		}
+
+		var name = document.createElement('span');
+		name.className = 'tr-em-item-name';
+		name.textContent = l.name;
+		item.append(name);
+
+		if (active) {
+			var check = document.createElement('span');
+			check.className = 'tr-em-check';
+			check.setAttribute('aria-hidden', 'true');
+			check.textContent = '✓';
+			item.append(check);
+		}
+
+		return item;
+	});
+
+	list.replaceChildren(...items);
 
 	list.querySelectorAll('.tr-em-item').forEach(function(btn) {
 		btn.addEventListener('click', function() {
@@ -511,11 +539,9 @@ function init() {
 		if (e.key === 'Escape' && isOpen) { close(); btn.focus(); }
 	});
 
-	// Browser language auto-detection (first visit only)
 	if (cfg.autoDetect && !cookieLang() && !storedLang()) {
 		var nav = (navigator.language || navigator.languages && navigator.languages[0] || '');
 		var code = nav.split('-')[0];
-		// Try exact match first, then short code
 		var available = langs.map(function(l) { return l.code; });
 		var match = available.indexOf(nav) >= 0 ? nav : (available.indexOf(code) >= 0 ? code : null);
 		if (match && match !== cfg.pageLanguage) {
@@ -560,37 +586,32 @@ export const translatorFragmentsHandler: PageFragmentHandler = async ({ page }, 
 	if (isExcluded(page.path, settings.excludedPaths)) return null;
 
 	return [
-		// CSS injected into <head>
 		{
 			kind: "html",
 			placement: "head",
 			html: `<style id="tr-em-styles">${buildCss(settings)}</style>`,
 			key: "tr-em-styles",
 		},
-		// Google Translate init callback (must come before the external script)
 		{
 			kind: "inline-script",
 			placement: "head",
 			code: buildInitScript(settings),
 			key: "tr-em-gt-init",
 		},
-		// Google Translate engine (async, non-blocking)
 		{
 			kind: "external-script",
 			placement: "head",
-			src: "//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit",
+			src: "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit",
 			async: true,
 			defer: true,
 			key: "tr-em-gt-script",
 		},
-		// Widget markup at end of <body>
 		{
 			kind: "html",
 			placement: "body:end",
 			html: buildWidgetHtml(),
 			key: "tr-em-widget-html",
 		},
-		// Runtime behavior script
 		{
 			kind: "inline-script",
 			placement: "body:end",
